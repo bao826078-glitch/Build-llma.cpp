@@ -1,0 +1,48 @@
+name: Build llama.cpp - Alpine ARM32
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-llama-alpine-arm32.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build llama.cpp in Alpine ARMv7
+        run: |
+          docker buildx build \
+            --platform linux/arm/v7 \
+            --progress plain \
+            --output type=local,dest=./output \
+            -f Dockerfile.arm32 .
+
+      - name: Inspect binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y file
+          find output -type f -exec file {} \;
+
+      - name: Upload binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: llama-cpp-alpine-arm32
+          path: output/
+          if-no-files-found: error
+          retention-days: 30
