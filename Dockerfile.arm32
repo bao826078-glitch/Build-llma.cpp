@@ -1,0 +1,48 @@
+FROM --platform=linux/arm/v7 alpine:3.22 AS builder
+
+RUN apk add --no-cache \
+    git \
+    cmake \
+    ninja \
+    build-base \
+    linux-headers \
+    libgomp \
+    bash
+
+WORKDIR /src
+
+RUN git clone --depth 1 \
+    https://github.com/ggml-org/llama.cpp.git
+
+WORKDIR /src/llama.cpp
+
+RUN cmake -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_FLAGS="-O3" \
+    -DCMAKE_CXX_FLAGS="-O3" \
+    -DGGML_NATIVE=OFF \
+    -DGGML_OPENMP=ON \
+    -DGGML_LLAMAFILE=OFF \
+    -DLLAMA_BUILD_TESTS=OFF \
+    -DLLAMA_BUILD_EXAMPLES=ON \
+    -DLLAMA_BUILD_SERVER=ON
+
+RUN cmake --build build \
+    --target llama-cli llama-server llama-bench \
+    --parallel 2
+
+FROM --platform=linux/arm/v7 alpine:3.22 AS export
+
+RUN mkdir -p /output
+
+COPY --from=builder \
+    /src/llama.cpp/build/bin/llama-cli \
+    /output/
+
+COPY --from=builder \
+    /src/llama.cpp/build/bin/llama-server \
+    /output/
+
+COPY --from=builder \
+    /src/llama.cpp/build/bin/llama-bench \
+    /output/
